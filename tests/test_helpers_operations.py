@@ -6,8 +6,8 @@ import pytest
 
 from openhab_semantic_mcp.dto import Item
 from openhab_semantic_mcp.exceptions import ValidationError
-from openhab_semantic_mcp.helpers.models import ItemRefinement, SearchFilters
-from openhab_semantic_mcp.helpers.operations import execute_item_operation
+from openhab_semantic_mcp.search.models import ItemRefinement, SearchFilters
+from openhab_semantic_mcp.search.operations import execute_item_operation
 
 
 def _make_item(
@@ -66,7 +66,7 @@ async def test_execute_item_operation_includes_validation_error_when_no_items_fo
     inventory.get.return_value = set()
 
     monkeypatch.setattr(
-        "openhab_semantic_mcp.helpers.operations.validate_filter_values",
+        "openhab_semantic_mcp.search.operations.validate_filter_values",
         lambda inv, f: None,
     )
 
@@ -104,7 +104,7 @@ async def test_execute_item_operation_mixed_readonly_and_successful_items(monkey
     inventory.get_item.side_effect = lambda name: items[name]
 
     monkeypatch.setattr(
-        "openhab_semantic_mcp.helpers.operations.validate_filter_values",
+        "openhab_semantic_mcp.search.operations.validate_filter_values",
         lambda inv, f: None,
     )
 
@@ -164,7 +164,7 @@ async def test_execute_item_operation_update_covers_invalid_allowed_state_and_ba
     inventory.get_item.side_effect = lambda name: items[name]
 
     monkeypatch.setattr(
-        "openhab_semantic_mcp.helpers.operations.validate_filter_values",
+        "openhab_semantic_mcp.search.operations.validate_filter_values",
         lambda inv, f: None,
     )
 
@@ -218,7 +218,7 @@ async def test_execute_item_operation_command_validation_error_includes_labels(m
     )
 
     monkeypatch.setattr(
-        "openhab_semantic_mcp.helpers.operations.validate_filter_values",
+        "openhab_semantic_mcp.search.operations.validate_filter_values",
         lambda inv, f: None,
     )
 

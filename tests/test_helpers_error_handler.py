@@ -3,7 +3,7 @@
 from unittest.mock import Mock
 
 from openhab_semantic_mcp.exceptions import InvalidFilterError
-from openhab_semantic_mcp.helpers.error_handler import create_error_response, handle_error
+from openhab_semantic_mcp.search.error_handler import create_error_response, handle_error
 
 
 def test_handle_error_with_custom_exception():

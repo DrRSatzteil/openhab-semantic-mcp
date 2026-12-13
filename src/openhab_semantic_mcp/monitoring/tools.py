@@ -7,8 +7,8 @@ from typing import Any, Dict, Optional
 
 from pydantic import Field
 
-from ..helpers.models import ItemRefinement, SearchFilters
-from ..helpers.descriptions import (
+from ..search.models import ItemRefinement, SearchFilters
+from ..search.descriptions import (
     FILTERS_DESCRIPTION_MONITORING,
     REFINEMENT_DESCRIPTION,
 )
@@ -18,6 +18,8 @@ from .service import MonitoringService
 from .models import (
     MonitoringMode,
     MonitoringTask,
+    MonitoringIntent,
+    TaskUpdate,
     ensure_timezone_aware,
     get_timezone_aware_datetime,
 )
@@ -39,11 +41,13 @@ def get_description():
         - **mode**: 'one_shot' (triggers once then completes) or 'time_window' (monitors for duration)
         - **filters**: Semantic filters (location, equipment, point, property, state, etc.)
         - **refinement**: Specific item names for precise targeting
+        - **intent**: Context for handling the trigger (who requested it, what action to take, priority)
 
         **Examples:**
         - One-shot immediate: mode='one_shot', end_time='2024-01-15T12:00:00', filters={{'point': 'Status_OpenState'}}
         - One-shot delayed: mode='one_shot', start_time='2024-01-15T10:00:00', end_time='2024-01-15T12:00:00'
         - Time window: mode='time_window', start_time='2024-01-15T09:00:00', end_time='2024-01-18T17:00:00'
+        - With intent: intent={{'requested_by': 'John', 'action': 'Notify user when door opens', 'priority': 'high'}}
         """
 
 def register(
@@ -65,6 +69,9 @@ def register(
         ),
         refinement: Optional[ItemRefinement] = Field(
             None, description=REFINEMENT_DESCRIPTION
+        ),
+        intent: Optional[MonitoringIntent] = Field(
+            None, description="Intent context for handling the monitoring trigger"
         ),
         start_time: Optional[str] = Field(
             None,
@@ -126,6 +133,7 @@ def register(
                 mode=MonitoringMode(mode),
                 filters=filters.model_dump() if filters else None,
                 refinement=refinement.item_names if refinement else None,
+                intent=intent,
                 start_time=start_time,  # Pass as string - service handles parsing
                 end_time=end_time,  # Pass as string - service handles parsing
             )
@@ -191,8 +199,6 @@ def register(
 
             if not task:
                 return {"success": False, "error": "Task not found", "task_id": task_id}
-
-            from .models import TaskUpdate
 
             task_update = TaskUpdate(status="cancelled", update_state_transition=True)
             monitoring_store.update_task(task_id, task_update)

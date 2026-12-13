@@ -2,7 +2,7 @@
 
 import pytest
 
-from openhab_semantic_mcp.helpers.models import (
+from openhab_semantic_mcp.search.models import (
     ExactStateSelection,
     ItemRefinement,
     RangeStateSelection,

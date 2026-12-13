@@ -4,12 +4,12 @@ import pytest
 
 from openhab_semantic_mcp.dto import Equipment, Item, Location, State
 from openhab_semantic_mcp.exceptions import InvalidFilterError
-from openhab_semantic_mcp.helpers.items import (
+from openhab_semantic_mcp.search.items import (
     convert_state_selection,
     format_item_response,
     validate_filter_values,
 )
-from openhab_semantic_mcp.helpers.models import (
+from openhab_semantic_mcp.search.models import (
     ExactStateSelection,
     RangeStateSelection,
     SearchFilters,

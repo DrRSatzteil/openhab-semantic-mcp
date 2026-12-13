@@ -1,6 +1,6 @@
 """Tests for helper field descriptions."""
 
-from openhab_semantic_mcp.helpers.descriptions import (
+from openhab_semantic_mcp.search.descriptions import (
     FILTERS_DESCRIPTION,
     FILTERS_DESCRIPTION_MONITORING,
     REFINEMENT_DESCRIPTION,

@@ -298,7 +298,18 @@ def bootstrap_application(env_file: Optional[Path] = None) -> ServerApplication:
         log_level=log_level,
         json_response=True,
     )
-    openhab = OpenHAB(config.openhab.base_url, api_token=config.openhab.api_token)
+    openhab = OpenHAB(
+        config.openhab.base_url,
+        api_token=config.openhab.api_token,
+        read_only_items=config.openhab.read_only_item_set,
+        hidden_items=config.openhab.hidden_item_set,
+    )
+    if config.openhab.read_only_item_set or config.openhab.hidden_item_set:
+        logger.info(
+            "Access control: read-only=%s hidden=%s",
+            sorted(config.openhab.read_only_item_set),
+            sorted(config.openhab.hidden_item_set),
+        )
     inventory = Inventory()
     runtime_manager = RuntimeManager()
 

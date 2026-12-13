@@ -179,6 +179,21 @@ The server automatically validates commands and state updates using openHAB's me
 }
 ```
 
+## Access Control
+
+Critical items (door locks, alarm systems, ...) can be protected on the server
+side. The lists live in the server's environment, not in openHAB, so neither
+an LLM using this server nor an openHAB admin tool can lift the restriction.
+
+```
+OPENHAB_READ_ONLY_ITEMS=door_frontdoor          # queryable, never commanded/updated
+OPENHAB_HIDDEN_ITEMS=alarm_system,camera_group  # not visible at all
+```
+
+Values are comma-separated item **or group** names; a group protects all of
+its (nested) members, including items added to it later. If an item matches
+both lists, it is hidden.
+
 ## Semantic Hierarchies
 
 The server supports **dual hierarchy systems** for powerful semantic queries:

@@ -8,6 +8,8 @@ services:
       # OpenHAB Configuration - Replace with your actual values
       - OPENHAB_BASE_URL=${OPENHAB_BASE_URL:-https://your-openhab-instance.org}
       - OPENHAB_API_TOKEN=${OPENHAB_API_TOKEN}
+      - OPENHAB_READ_ONLY_ITEMS=${OPENHAB_READ_ONLY_ITEMS:-}
+      - OPENHAB_HIDDEN_ITEMS=${OPENHAB_HIDDEN_ITEMS:-}
       
       # MCP Server Configuration
       - MCP_HOST=${MCP_HOST:-0.0.0.0}

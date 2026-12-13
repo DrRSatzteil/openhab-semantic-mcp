@@ -49,7 +49,12 @@ def test_bootstrap_application_wires_dependencies(monkeypatch):
 
     config = SimpleNamespace(
         log_level="INFO",
-        openhab=SimpleNamespace(base_url="http://openhab", api_token="token"),
+        openhab=SimpleNamespace(
+            base_url="http://openhab",
+            api_token="token",
+            read_only_item_set=frozenset({"door_frontdoor"}),
+            hidden_item_set=frozenset(),
+        ),
         mcp=SimpleNamespace(host="127.0.0.1", port=8080, transport="stdio"),
         monitoring=SimpleNamespace(storage_type="memory", timezone="UTC"),
         inventory=SimpleNamespace(refresh_minutes=15),
@@ -67,9 +72,11 @@ def test_bootstrap_application_wires_dependencies(monkeypatch):
             self.transport = transport
 
     class FakeOpenHAB:
-        def __init__(self, base_url, api_token=None):
+        def __init__(self, base_url, api_token=None, read_only_items=None, hidden_items=None):
             self.base_url = base_url
             self.api_token = api_token
+            self.read_only_items = read_only_items
+            self.hidden_items = hidden_items
 
         def stop_sse_listener(self):
             return None
@@ -139,6 +146,7 @@ def test_bootstrap_application_wires_dependencies(monkeypatch):
     assert calls["timezone"] == "UTC"
     assert isinstance(app.mcp, FakeFastMCP)
     assert isinstance(app.openhab, FakeOpenHAB)
+    assert app.openhab.read_only_items == {"door_frontdoor"}
     assert isinstance(app.inventory, FakeInventory)
     assert isinstance(app.runtime_manager, FakeRuntimeManager)
     assert app.monitoring_service is monitoring_service

@@ -23,6 +23,34 @@ class OpenHABConfig(BaseSettings):
         default=None,
         description="OpenHAB API token for authentication",
     )
+    read_only_items: str = Field(
+        default="",
+        description=(
+            "Comma-separated item or group names that may be queried but never "
+            "commanded or updated. A group protects all of its (nested) members."
+        ),
+    )
+    hidden_items: str = Field(
+        default="",
+        description=(
+            "Comma-separated item or group names that are hidden completely "
+            "(neither queryable nor controllable). A group hides all its members."
+        ),
+    )
+
+    @staticmethod
+    def _split(value: str) -> frozenset:
+        return frozenset(n.strip() for n in (value or "").split(",") if n.strip())
+
+    @property
+    def read_only_item_set(self) -> frozenset:
+        """Parsed set of read-only item/group names."""
+        return self._split(self.read_only_items)
+
+    @property
+    def hidden_item_set(self) -> frozenset:
+        """Parsed set of hidden item/group names."""
+        return self._split(self.hidden_items)
 
     model_config = SettingsConfigDict(
         env_prefix="OPENHAB_",

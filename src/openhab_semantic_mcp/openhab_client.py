@@ -9,7 +9,7 @@ import json
 import logging
 import threading
 import time
-from typing import List, Optional, Callable
+from typing import Callable, Iterable, List, Optional, Set
 
 import requests
 import sseclient
@@ -37,8 +37,14 @@ class OpenHAB:
         api_token: Optional[str] = None,
         username: Optional[str] = None,
         password: Optional[str] = None,
+        read_only_items: Optional[Iterable[str]] = None,
+        hidden_items: Optional[Iterable[str]] = None,
     ):
         self.base_url = base_url.rstrip("/")
+        # Access control, configured on the server side only (not via openHAB
+        # data), so that clients of this server cannot lift the restriction.
+        self.read_only_items = frozenset(read_only_items or ())
+        self.hidden_items = frozenset(hidden_items or ())
         self.session = requests.Session()
 
         # Set up authentication
@@ -75,6 +81,14 @@ class OpenHAB:
             semantics_value = semantics.get("value", "")
 
             if semantics_value.startswith("Point_"):
+                # Server-side access control: the item itself or any of its
+                # (nested) parent groups may be listed as hidden or read-only.
+                names = self._item_and_ancestor_names(item)
+                if names & self.hidden_items:
+                    logger.debug("Skipping %s: hidden by configuration", item["name"])
+                    continue
+                protected = bool(names & self.read_only_items)
+
                 # Extract semantic information
                 config = semantics.get("config", {})
 
@@ -111,6 +125,8 @@ class OpenHAB:
                 # Extract read_only from stateDescription, defaulting to False
                 state_description = item.get("stateDescription", {})
                 read_only = state_description.get("readOnly", False)
+                if protected:
+                    read_only = True
 
                 # Extract allowed_commands from commandDescription
                 command_description = item.get("commandDescription", {})
@@ -165,6 +181,21 @@ class OpenHAB:
                 )
 
         return processed_items
+
+    @staticmethod
+    def _item_and_ancestor_names(item: dict) -> Set[str]:
+        """Return the item's name plus the names of all its (nested) parent groups."""
+        names = {item.get("name")}
+        stack = list(item.get("parents") or [])
+        while stack:
+            parent = stack.pop()
+            name = parent.get("name")
+            if name in names:
+                continue
+            names.add(name)
+            stack.extend(parent.get("parents") or [])
+        names.discard(None)
+        return names
 
     def _build_recursive_locations(self, location_obj: Optional[Location]) -> List[str]:
         """Build recursive list of location names from root to current location"""

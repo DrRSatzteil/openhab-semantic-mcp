@@ -150,6 +150,7 @@ The MCP server provides these semantic tools:
 - **get_items**: Query items with semantic filters
 - **send_command_to_entities**: Send commands to items based on semantic filters
 - **update_entities_state**: Update states of items based on semantic filters
+- **get_item_history**: Read persisted values of an item from the default persistence service, for the past and for forecasts (time series with future timestamps, e.g. `start="now", end="+1d"`). Numeric items are summarized (first/last/min/max/avg plus raw points or hourly/daily buckets), other items return their state transitions. Ranges accept `now`, `today`, `yesterday`, `tomorrow`, relative offsets like `-24h` or `+2d`, or ISO datetimes; at most 31 days.
 
 ### Monitoring Tools
 - **create_monitoring_task**: Create time-based monitoring tasks with webhook triggers
@@ -193,6 +194,8 @@ OPENHAB_HIDDEN_ITEMS=alarm_system,camera_group  # not visible at all
 Values are comma-separated item **or group** names; a group protects all of
 its (nested) members, including items added to it later. If an item matches
 both lists, it is hidden.
+
+Hidden items are also excluded from `get_item_history`.
 
 ## Semantic Hierarchies
 

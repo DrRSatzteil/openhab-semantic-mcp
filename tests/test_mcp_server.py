@@ -119,6 +119,9 @@ def test_bootstrap_application_wires_dependencies(monkeypatch):
     def fake_register_inventory_tools(mcp, *, inventory):
         calls["inventory"] = (mcp, inventory)
 
+    def fake_register_history_tools(mcp, *, openhab, inventory):
+        calls["history"] = (mcp, openhab, inventory)
+
     def fake_register_monitoring_tools(mcp, *, monitoring_config, inventory):
         calls["monitoring"] = (mcp, monitoring_config, inventory)
         return monitoring_service
@@ -139,6 +142,7 @@ def test_bootstrap_application_wires_dependencies(monkeypatch):
     monkeypatch.setattr(
         module, "register_monitoring_tools", fake_register_monitoring_tools
     )
+    monkeypatch.setattr(module, "register_history_tools", fake_register_history_tools)
 
     app = module.bootstrap_application(env_file=env_file_path)
 
@@ -154,6 +158,7 @@ def test_bootstrap_application_wires_dependencies(monkeypatch):
     assert calls["discovery"] == (app.mcp, app.inventory)
     assert calls["commands"] == (app.mcp, app.openhab, app.inventory)
     assert calls["inventory"] == (app.mcp, app.inventory)
+    assert calls["history"] == (app.mcp, app.openhab, app.inventory)
     assert calls["monitoring"] == (app.mcp, config.monitoring, app.inventory)
 
 

@@ -20,6 +20,7 @@ from .monitoring.tools import register as register_monitoring_tools
 from .openhab_client import OpenHAB
 from .tools.commands import register as register_command_tools
 from .tools.discovery import register as register_discovery_tools
+from .tools.history import register as register_history_tools
 from .tools.inventory import register as register_inventory_tools
 
 logger = logging.getLogger(__name__)
@@ -316,6 +317,7 @@ def bootstrap_application(env_file: Optional[Path] = None) -> ServerApplication:
     register_discovery_tools(mcp, inventory=inventory)
     register_command_tools(mcp, openhab=openhab, inventory=inventory)
     register_inventory_tools(mcp, inventory=inventory)
+    register_history_tools(mcp, openhab=openhab, inventory=inventory)
     monitoring_service = register_monitoring_tools(
         mcp,
         monitoring_config=config.monitoring,

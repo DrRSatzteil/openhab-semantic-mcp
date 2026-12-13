@@ -523,6 +523,45 @@ class OpenHAB:
         except Exception as e:
             raise ItemCommandError(item_name, command, str(e)) from e
 
+    def get_persistence(self, item_name: str, start_utc: str, end_utc: str) -> dict:
+        """Read persisted states of an item from the default persistence service.
+
+        Works for past values and for forecast time series stored with future
+        timestamps.
+
+        Args:
+            item_name: Name of the item
+            start_utc: Start time, format yyyy-MM-ddTHH:mm:ss.SSSZ (UTC)
+            end_utc: End time, same format
+
+        Returns:
+            dict: openHAB response ({"name", "datapoints", "unit"?, "data": [{"time": ms, "state": str}]})
+        """
+        try:
+            response = self.session.get(
+                f"{self.base_url}/rest/persistence/items/{item_name}",
+                params={"starttime": start_utc, "endtime": end_utc},
+                timeout=30,
+            )
+            response.raise_for_status()
+            return response.json()
+        except requests.exceptions.HTTPError as e:
+            if e.response is not None and e.response.status_code == 404:
+                raise ItemNotFoundError(item_name) from e
+            if e.response is not None and e.response.status_code == 401:
+                raise OpenHABAuthenticationError(
+                    "Authentication failed", "token_or_basic"
+                ) from e
+            raise
+        except requests.exceptions.Timeout as e:
+            raise OpenHABTimeoutError(
+                f"Persistence query timeout for item '{item_name}'", timeout_seconds=30
+            ) from e
+        except requests.exceptions.ConnectionError as e:
+            raise OpenHABConnectionError(
+                f"Failed to connect to OpenHAB at {self.base_url}", url=self.base_url
+            ) from e
+
     def post_update(self, item_name: str, state: str) -> dict:
         """Post a state update to an openHAB item
 

@@ -340,6 +340,11 @@ class OpenHAB:
         # Return location with short name
         return current_location
 
+    @property
+    def sse_running(self) -> bool:
+        """Whether the SSE listener has been started."""
+        return self._sse_running
+
     def start_sse_listener(
         self,
         callback: Callable[[str, State], None] = None,
@@ -430,6 +435,10 @@ class OpenHAB:
         Returns:
             bool: True if update was successful, False otherwise
         """
+        # Remember the items even without an active channel: the SSE worker
+        # subscribes them when it (re)connects
+        self._item_names = item_names
+
         if not hasattr(self, "_channel_id") or not self._channel_id:
             logger.warning("No active SSE channel - call start_sse_listener first")
             return False
@@ -448,7 +457,6 @@ class OpenHAB:
             logger.info(
                 "Successfully updated SSE channel with %s items", len(item_names)
             )
-            self._item_names = item_names  # Update stored item names
             return True
         except Exception as e:
             logger.error("Failed to update SSE channel: %s", e)

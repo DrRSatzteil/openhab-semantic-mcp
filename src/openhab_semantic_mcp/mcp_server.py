@@ -27,6 +27,10 @@ logger = logging.getLogger(__name__)
 MCPLogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 MCPTransport = Literal["stdio", "sse", "streamable-http"]
 
+# Retry interval while the inventory has not been loaded yet, e.g. because the
+# server started before openHAB was reachable
+INITIAL_LOAD_RETRY_SECONDS = 30
+
 
 def _validate_log_level(log_level: str) -> MCPLogLevel:
     """Validate and narrow the configured FastMCP log level."""
@@ -112,20 +116,16 @@ class RuntimeManager:
             self._refresh_stop_event.clear()
             self.dispatcher = AsyncEventDispatcher()
 
-            try:
-                items = openhab_client.get_semantic_points()
-                inventory_manager.initialize_inventory(items)
-                openhab_client.start_sse_listener(
-                    self._make_sse_callback(inventory_manager),
-                    [item.name for item in items],
+            loaded = self._load_inventory(openhab_client, inventory_manager)
+            if not loaded:
+                logger.warning(
+                    "Inventory not loaded yet - retrying every %s seconds",
+                    INITIAL_LOAD_RETRY_SECONDS,
                 )
-                logger.info("Loaded %s semantic points into inventory", len(items))
-            except Exception as exc:
-                logger.error("Failed to load semantic points: %s", exc)
 
             self._refresh_thread = threading.Thread(
                 target=self._inventory_refresh_worker,
-                args=(openhab_client, inventory_manager, refresh_minutes),
+                args=(openhab_client, inventory_manager, refresh_minutes, loaded),
                 daemon=True,
             )
             self._refresh_thread.start()
@@ -163,43 +163,64 @@ class RuntimeManager:
 
         return sse_callback
 
+    def _load_inventory(
+        self, openhab_client: OpenHAB, inventory_manager: Inventory
+    ) -> bool:
+        """Load the semantic points into the inventory and keep the SSE listener in sync.
+
+        Returns True if items were loaded. On failure, or if openHAB returns no items
+        (for example while it is still starting), the current inventory is kept.
+        """
+        try:
+            items = openhab_client.get_semantic_points()
+        except Exception as exc:
+            logger.error("Failed to load semantic points: %s", exc)
+            return False
+
+        if not items:
+            logger.warning(
+                "No items received from OpenHAB - keeping existing inventory"
+            )
+            return False
+
+        try:
+            inventory_manager.initialize_inventory(items)
+            item_names = [item.name for item in items]
+            if openhab_client.sse_running:
+                openhab_client.update_sse_items(item_names)
+            else:
+                # Not started yet, e.g. because openHAB was unreachable at startup
+                openhab_client.start_sse_listener(
+                    self._make_sse_callback(inventory_manager), item_names
+                )
+        except Exception as exc:
+            logger.error("Failed to update inventory: %s", exc)
+            return False
+
+        logger.info("Loaded %s semantic points into inventory", len(items))
+        return True
+
     def _inventory_refresh_worker(
         self,
         openhab_client: OpenHAB,
         inventory_manager: Inventory,
         refresh_minutes: int,
+        loaded: bool = True,
     ) -> None:
-        """Background worker to periodically refresh the inventory."""
+        """Background worker that refreshes the inventory periodically.
+
+        Until the first load has succeeded, it retries every
+        INITIAL_LOAD_RETRY_SECONDS instead of waiting for the regular interval.
+        """
         interval_seconds = refresh_minutes * 60
 
-        while not self._refresh_stop_event.wait(interval_seconds):
-            try:
+        while not self._refresh_stop_event.wait(
+            interval_seconds if loaded else INITIAL_LOAD_RETRY_SECONDS
+        ):
+            if loaded:
                 logger.info("Starting scheduled inventory refresh...")
-                items = openhab_client.get_semantic_points()
-
-                if items:
-                    try:
-                        inventory_manager.initialize_inventory(items)
-                        item_names = [item.name for item in items]
-                        openhab_client.update_sse_items(item_names)
-                        logger.info(
-                            "Inventory refresh completed: %s items loaded",
-                            len(items),
-                        )
-                    except Exception as init_error:
-                        logger.error("Failed to update inventory: %s", init_error)
-                        logger.warning(
-                            "Inventory update failed – consider manual restart if needed"
-                        )
-                else:
-                    logger.warning(
-                        "No items received from OpenHAB - keeping existing inventory"
-                    )
-            except Exception as exc:
-                logger.error("Failed to refresh inventory: %s", exc)
-                logger.warning(
-                    "Inventory refresh failed – consider manual restart if needed"
-                )
+            if self._load_inventory(openhab_client, inventory_manager):
+                loaded = True
 
     def shutdown(self) -> None:
         """Shut down runtime-managed background resources."""
